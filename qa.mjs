@@ -69,14 +69,35 @@ try {
       assert.equal(await p.innerText("#result"), "₹12500.00");
     }
   }
+  await p.setViewportSize({ width: 390, height: 844 });
+  const track = p.locator("#items");
+  await p.click('.slideBar button[aria-label="Next cups"]');
+  await p.waitForFunction(
+    () => document.querySelector("#items").scrollLeft > 100,
+  );
+  await track.press("Home");
+  await p.waitForFunction(
+    () => document.querySelector("#items").scrollLeft < 1,
+  );
+  await click(".slideBar button[aria-pressed]");
+  assert(await p.isVisible(".compare"));
+  await click(".slideBar button[aria-pressed]");
+  assert(!(await p.isVisible(".compare")));
+  await p.setViewportSize({ width: 1440, height: 900 });
   await fill("Search", "zzz");
   assert.equal(await p.locator(".item").count(), 0);
   await fill("Search", "Vanilla");
-  await click(".item a");
+  await click(".item .btn");
   await action("plus");
   await click("#add button:not([data-action]):not(.pick)");
   await action("checkout");
   async function review() {
+    assert(
+      await p
+        .locator("dialog")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    await click("#lead > button:visible");
     await click("#lead > button:last-child");
     assert(await p.isVisible("#lead"));
     for (const [n, v] of Object.entries({
@@ -106,6 +127,9 @@ try {
     await fill("Name", "Demo User");
     await click("#lead > button:last-child");
     await p.waitForSelector("[data-action=draft]");
+    await click(".editRequest");
+    assert.equal(await p.inputValue("[name=Phone]"), "9000000000");
+    await click("#lead > button:last-child");
     if (!live) {
       await action("save");
       await p.waitForSelector('article h3:text("Saved locally")');
@@ -115,8 +139,16 @@ try {
     await p.keyboard.press("Escape");
   }
   await review();
+  await p.setViewportSize({ width: 360, height: 780 });
   await action("sample");
+  await click("#lead .stepper button:last-child");
+  assert.equal(await p.locator(".tally").textContent(), "2 cups selected");
+  await click("#lead > button:visible");
+  await p.fill("[name=City]", "Test City");
+  await click(".previousStep");
+  assert.equal(await p.locator(".tally").textContent(), "2 cups selected");
   await review();
+  await p.setViewportSize({ width: 1440, height: 900 });
   await p.goto(url + "#bulk");
   await action("quote");
   await fill("Date", "2031-05-10");
