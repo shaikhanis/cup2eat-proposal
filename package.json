@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "test": "node qa.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "build": "node --check public/app.js && node --check server.mjs",
+    "lint": "eslint public/app.js server.mjs qa.mjs",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --target esnext --module nodenext --skipLibCheck --strict false --types node public/app.js server.mjs"
   },
   "keywords": [],
   "author": "",

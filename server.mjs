@@ -1,7 +1,7 @@
 import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {randomUUID,timingSafeEqual,createHash} from 'node:crypto'
+import {timingSafeEqual,createHash} from 'node:crypto'
 const db=new DatabaseSync(process.env.DATABASE||'pitch.db')
 db.exec('CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY, data TEXT)')
 const save=db.prepare('INSERT OR REPLACE INTO records VALUES(?,?)')
