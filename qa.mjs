@@ -19,7 +19,7 @@ try {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const click = (s) => p.locator(s).first().click();
-  const action = (a) => click('[data-action="' + a + '"]');
+  const action = (a) => click('[data-action="' + a + '"]:visible');
   const fill = (k, v) =>
     p
       .locator('[name="' + k + '"]')
@@ -42,6 +42,51 @@ try {
     if ([390, 1440].includes(width))
       await p.screenshot({ path: "test-results/" + width + ".png" });
   }
+  await p.setViewportSize({ width: 390, height: 840 });
+  await action("menu");
+  await p.waitForSelector(".sideSheet[open]");
+  assert.equal(
+    await p.locator("header .menu").getAttribute("aria-expanded"),
+    "true",
+  );
+  await p.keyboard.press("Escape");
+  await p.waitForSelector(".sideSheet", { state: "hidden" });
+  assert.equal(
+    await p.locator("header .menu").getAttribute("aria-expanded"),
+    "false",
+  );
+  assert.equal(
+    await p.locator(".repeatLine").evaluate((el) => el.getAnimations().length),
+    0,
+  );
+  await action("menu");
+  await click(".sideSheet [data-action=quote]");
+  await click(".dateChoice");
+  await click("[data-cal=jump]");
+  assert.equal(await p.locator(".yearView button").count(), 12);
+  assert(
+    await p
+      .locator(".calendar")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await click("[data-cal=week]");
+  assert.equal(
+    await p.inputValue("[name=Date]"),
+    new Date(Date.now() + 19800000 + 7 * 86400000).toISOString().slice(0, 10),
+  );
+  await p.keyboard.press("Escape");
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  await p.waitForFunction(() =>
+    document
+      .querySelector(".repeatLine")
+      .getAnimations()
+      .some((a) => a.currentTime > 150),
+  );
+  await click(".strip button");
+  assert(await p.locator(".strip.paused").count());
+  await click(".strip button");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.setViewportSize({ width: 1440, height: 900 });
   await action("next");
   await p.locator("#slide").press("ArrowLeft");
   await p.locator("#slide").press("End");
@@ -94,7 +139,7 @@ try {
   async function review() {
     assert(
       await p
-        .locator("dialog")
+        .locator("dialog[open]")
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
     await click("#lead > button:visible");
@@ -151,6 +196,20 @@ try {
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.goto(url + "#bulk");
   await action("quote");
+  await click(".dateChoice");
+  await p.waitForSelector(".calendar[open]");
+  assert(await p.locator("[data-cal=previous]").isDisabled());
+  await click("[data-cal=jump]");
+  await click('[aria-label="Next year"]');
+  await click(".yearView button:last-child");
+  await click("[data-cal=previous]");
+  await click("[data-cal=next]");
+  await p.locator(".dates [tabindex='0']").press("ArrowRight");
+  await p.locator(".dates [tabindex='0']").press("Enter");
+  assert(await p.inputValue("[name=Date]"));
+  await click(".dateChoice");
+  await p.keyboard.press("Escape");
+  assert(await p.isVisible("#lead"));
   await fill("Date", "2031-05-10");
   await review();
   if (!live) {
@@ -191,7 +250,9 @@ try {
     assert.equal(await p.locator("[data-edit]").count(), 8);
     await fill("price", "11");
     await fill("stock", "8");
-    await click("[data-edit] button");
+    await click("[data-edit] .dateChoice");
+    await click("[data-cal=today]");
+    await click("[data-edit] > button:last-child");
     await p.waitForSelector('output:text("Saved")');
     await action("tab/Website");
     await fill("announcement", "Demo content update");

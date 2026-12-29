@@ -1,3 +1,5 @@
+import "./calendar.js";
+import { openMenu, ribbon } from "./motion.js";
 import { attachRail, makeCard } from "./collection.js";
 import { buildJourney } from "./enquiry.js";
 import "./controls.js";
@@ -161,6 +163,7 @@ function render() {
   if ($("#items")) catalog();
 
   if ($("#add")) $("#add select").selectedIndex = Number(id);
+  ribbon();
   if ($("#finder")) mountFinder($("#finder"), products, esc);
   if (page === "owner" && key) admin().catch(error);
   scrollTo({ top: 0, behavior: "instant" });
@@ -288,7 +291,7 @@ document.addEventListener("click", async (e) => {
   const [a, i] = button.dataset.action.split("/");
   switch (a) {
     case "menu":
-      button.setAttribute("aria-expanded", $("nav").classList.toggle("open"));
+      openMenu();
       break;
     case "close":
       dialog.close();
