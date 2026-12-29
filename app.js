@@ -1,3 +1,6 @@
+import "./controls.js";
+import { mountFinder } from "./finder.js";
+import { today } from "./validation.js";
 import { monthly } from "./math.js";
 const $ = (s) => document.querySelector(s);
 const main = $("main"),
@@ -6,10 +9,7 @@ const local = location.hostname === "127.0.0.1";
 $("#owner").hidden = !local;
 let products = [],
   bag = [],
-  key = "",
-  slide = 0,
-  playing = false,
-  start;
+  key = "";
 const esc = (v) =>
   String(v)
     .replaceAll("&", "&amp;")
@@ -23,7 +23,7 @@ const photo =
 const choices = (label, list) =>
   `<label>${label}<select name="${label}">${list.map((x) => `<option>${esc(x)}</option>`).join("")}</select></label>`;
 const field = (n, type = "text", v = "", attrs = "required") =>
-  `<label>${n}<input name="${n}" type="${type}" value="${esc(v)}" maxlength=100 ${attrs}></label>`;
+  `<label>${n}<input name="${n}" type="${type}" value="${esc(v)}" maxlength=${n.toLowerCase() === "phone" ? 10 : n === "PIN" ? 6 : 100} ${attrs}></label>`;
 const num = (n, v, min = 1) =>
   field(n, "number", v, "required min=" + min + " max=999999");
 const cities = ["Delhi", "Noida", "Ghaziabad", "Gurugram", "Faridabad"];
@@ -55,25 +55,7 @@ const bulk = `<h2>Serving a crowd?</h2><p>Plan a chai counter at a wedding, pair
 const home =
   () => `<div class=hero><div><small>✦ &nbsp; Edible biscuit cups</small><h1>${settings.title === "Beyond the last sip." ? "Beyond the<br><span>last sip.</span>" : esc(settings.title)}</h1><p>${esc(settings.introduction)}</p><a class="btn primary" href="#cups">Explore cups &nbsp; ↓</a> &nbsp; ${btn("quote", "Wholesale quote ↗", "outline")}</div><figure>${photo.replace("loading=lazy", "fetchpriority=high")}<figcaption>Concept illustration</figcaption></figure></div>
 <div class=strip>✦ Pour ✦ Sip ✦ Crunch ✦ Repeat ✦</div>
-<section><small>Flavour finder</small><div id=slide tabindex=0></div><div id=controls></div></section><section class=item>${bulk}</section><section>${partner}</section><section>${about()}</section><section>${faq}</section><section>${contact()}</section>`;
-function carousel() {
-  const item = products[slide];
-  $("#slide").innerHTML =
-    `<h2>${item.name}</h2><p>Try pairing with ${["espresso", "cold coffee", "masala chai", "mocha", "rabri"][slide]}.</p>${link("cup/" + slide, "View cup")}`;
-  $("#controls").innerHTML =
-    btn("prev", "←") +
-    products
-      .map((x) => btn("slide/" + x.id, x.id === slide ? "●" : "○", "outline"))
-      .join("") +
-    btn("next", "→") +
-    btn("play", playing ? "Pause" : "Play");
-}
-setInterval(() => {
-  if (playing && $("#slide") && !document.hidden) {
-    slide = (slide + 1) % 5;
-    carousel();
-  }
-}, 4500);
+<section id=finder aria-label="Flavour finder" aria-roledescription="carousel"></section><section class=item>${bulk}</section><section>${partner}</section><section>${about()}</section><section>${faq}</section><section>${contact()}</section>`;
 function catalog() {
   const items = products.filter(
     (x) =>
@@ -166,7 +148,7 @@ function render() {
   if ($("#items")) catalog();
 
   if ($("#add")) $("#add select").selectedIndex = Number(id);
-  if ($("#slide")) carousel();
+  if ($("#finder")) mountFinder($("#finder"), products, esc);
   if (page === "owner" && key) admin().catch(error);
   scrollTo(0, 0);
 }
@@ -213,13 +195,40 @@ function basket() {
         : "Your bag is empty. " + link("cups", "Browse cups")),
   );
 }
-const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+
 let request, record;
 function enquiry(kind) {
   request = crypto.randomUUID();
   modal(`<h3>${kind}</h3>Use fictional details only.<form id=lead>${kind === "Sample" ? products.map((x) => num(x.name, x.id ? 0 : 1, 0)).join("") : kind === "Wholesale" ? choices("Business", ["Café", "Restaurant", "Chai cart", "Catering", "Wedding", "Corporate", "Distributor", "College event", "Dessert parlour"]) + flavour() + num("Guests", 1) + num("Servings", 1) + "<p id=estimate>1 cup</p>" + field("Date", "date", "", "required min=" + today()) : esc(summary())}
- ${field("City")}${field("PIN", "text", "", 'required pattern="[1-9][0-9]{5}" inputmode=numeric')}${field("Name")}${field("Phone", "tel", "", 'required pattern="[0-9]{10}"')}${local ? "<label><input name=consent type=checkbox required> Save synthetic enquiry locally</label>" : ""}<button>Review ${kind}</button></form>`);
+ ${field("City", "text", "", "required autocomplete=address-level2")}${field("PIN", "text", "", 'required pattern="[1-9][0-9]{5}" inputmode=numeric')}${field("Name", "text", "", "required autocomplete=name")}${field("Phone", "tel", "", 'required pattern="[6-9][0-9]{9}" inputmode=numeric autocomplete=tel-national placeholder="10 digits, without +91"')}${local ? "<label><input name=consent type=checkbox required> Save synthetic enquiry locally</label>" : ""}<button>Review ${kind}</button></form>`);
   $("#lead").dataset.kind = kind;
+  const phone = $("#lead input[type=tel]");
+  phone.closest("label").firstChild.textContent = "Mobile number";
+  phone.insertAdjacentHTML("afterend", '<span class="digits">0 / 10</span>');
+  phone.oninput = () => {
+    $(".digits").textContent = phone.value.length + " / 10";
+  };
+  for (const input of document.querySelectorAll("#lead input[type=number]")) {
+    if (!(input instanceof HTMLInputElement)) continue;
+    const group = document.createElement("div");
+    group.className = "stepper";
+    input.after(group);
+    group.append(input);
+    for (const delta of [-1, 1]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.ariaLabel = (delta > 0 ? "Increase " : "Decrease ") + input.name;
+      button.textContent = delta > 0 ? "+" : "−";
+      button.onclick = (e) => {
+        e.preventDefault();
+        if (delta > 0) input.stepUp();
+        else input.stepDown();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      if (delta < 0) group.prepend(button);
+      else group.append(button);
+    }
+  }
 }
 function draft(message) {
   modal(
@@ -330,17 +339,6 @@ document.addEventListener("click", async (e) => {
         error();
       }
       break;
-    case "prev":
-    case "next":
-    case "slide":
-    case "play":
-      playing = a === "play" && !playing;
-      slide =
-        i !== undefined
-          ? Number(i)
-          : (slide + (a === "prev" ? 4 : a === "next" ? 1 : 0)) % 5;
-      carousel();
-      break;
     case "publish":
       modal(
         "<h3>Publish to GitHub Pages?</h3><p>This publishes all saved website fields, product descriptions, pack sizes, prices and stock to the public preview repository. Only publish approved demo content.</p><form id=publish>" +
@@ -407,7 +405,7 @@ document.onsubmit = async (e) => {
       }
     }
     if (f.id === "site") {
-      settings = await api("store", d);
+      settings = await api("store", { ...d, phone: "91" + d.phone });
       await admin();
       notice("Store updated");
     }
@@ -418,6 +416,8 @@ document.onsubmit = async (e) => {
       notice("Saved");
     }
     if (f.id === "add") {
+      if (bag.length >= 100)
+        return notice("Review your bag before adding more items.");
       bag.push({
         id: f.elements.Product.selectedIndex,
         qty: +d.Quantity,
@@ -440,8 +440,16 @@ document.onsubmit = async (e) => {
                   qty: Number(d.Guests) * Number(d.Servings),
                 },
               ];
-      if (!items.length || items.some((x) => x.qty > 999999))
-        return notice("Choose 1–999999 cups per flavour");
+      if (
+        !items.length ||
+        items.length > 100 ||
+        items.some(
+          (x) => !Number.isInteger(x.qty) || x.qty < 1 || x.qty > 999999,
+        )
+      )
+        return notice(
+          "Choose 1–999999 cups per flavour, with up to 100 lines.",
+        );
       const message =
         kind +
         " · " +
@@ -511,7 +519,7 @@ async function admin() {
                 ) +
                 btn("repeat/" + x.id, "Reorder")
               : ""
-          }${(x.message ? ["tracking", "notes", "sale"] : ["description", "price", "pack", "stock", "batch", "expiry", "notes"]).map((k) => field(k, k === "expiry" ? "date" : ["stock", "price", "sale"].includes(k) ? "number" : "text", x[k] ?? "", "min=0 step=any")).join("")}<button>Save</button></form>`,
+          }${(x.message ? ["tracking", "notes", "sale"] : ["description", "price", "pack", "stock", "batch", "expiry", "notes"]).map((k) => field(k, k === "expiry" ? "date" : ["stock", "price", "sale"].includes(k) ? "number" : "text", x[k] ?? "", "min=0 step=" + (k === "stock" ? 1 : "0.01"))).join("")}<button>Save</button></form>`,
       )
       .join("") +
     "</div></section>";
@@ -553,26 +561,6 @@ window.onscroll = () => {
   if ($("figure") && !matchMedia("(prefers-reduced-motion: reduce)").matches)
     $("figure").style.setProperty("--tilt", Math.min(scrollY / 18, 20) + "deg");
 };
-document.onpointerdown = (e) => {
-  start = e.clientX;
-};
-document.onpointerup = (e) => {
-  if (
-    /** @type {any} */ (e.target).closest("#slide") &&
-    Math.abs(e.clientX - start) > 45
-  )
-    $(e.clientX > start ? "[data-action=prev]" : "[data-action=next]").click();
-};
-document.onkeydown = (e) => {
-  if (
-    /** @type {any} */ (e.target).id === "slide" &&
-    ["ArrowRight", "ArrowLeft"].includes(e.key)
-  )
-    $(
-      e.key === "ArrowRight" ? "[data-action=next]" : "[data-action=prev]",
-    ).click();
-};
-
 const pairings = [
   "A dark companion for a short espresso.",
   "Pair a vanilla biscuit with cold coffee.",
@@ -633,7 +621,7 @@ function decorate(page) {
   }
   $("aside").textContent =
     "Independent website proposal • " + settings.announcement;
-  if ($("#slide")) {
+  if ($("#finder")) {
     const strip = document.createElement("section");
     strip.className = "collection";
     strip.innerHTML =
@@ -677,15 +665,17 @@ function workspace() {
     "Independent website proposal • " + settings.announcement;
   const panel = document.createElement("div");
   panel.className = "workspace";
-  panel.innerHTML = `<div class=row>${["Catalogue", "Enquiries", "Website"].map((x) => btn("tab/" + x, x, "outline")).join("")}</div><form id=site><h3>Storefront editor</h3>Use country code 91 with ten digits for the contact number.${Object.entries(
+  panel.innerHTML = `<div class=row>${["Catalogue", "Enquiries", "Website"].map((x) => btn("tab/" + x, x, "outline")).join("")}</div><form id=site><h3>Storefront editor</h3>Enter the 10-digit mobile number. We add +91 for calls and WhatsApp.${Object.entries(
     settings,
   )
     .map(([name, value]) =>
       field(
         name,
         "text",
-        value,
-        name === "phone" ? 'required pattern="91[6-9][0-9]{9}"' : "required",
+        name === "phone" ? String(value).slice(-10) : value,
+        name === "phone"
+          ? 'required inputmode=numeric pattern="[6-9][0-9]{9}"'
+          : "required",
       ),
     )
     .join(
