@@ -89,7 +89,11 @@ document.addEventListener("pointerdown", (event) => {
     close();
 });
 function validate(input, show) {
-  if (!input.matches("#lead input,#site input[name=phone]")) return;
+  if (
+    !input.matches("#lead input,#site input[name=phone]") ||
+    input.matches(":disabled")
+  )
+    return;
   const error = input.validity.badInput
     ? "Enter a number."
     : input.name === "consent"
@@ -99,7 +103,8 @@ function validate(input, show) {
       : issue(input.name === "phone" ? "Phone" : input.name, input.value);
   input.setCustomValidity(error);
   if (!show && !input.hasAttribute("aria-invalid")) return;
-  const label = input.closest("label");
+  const label = input.closest("label,.quantityLine");
+  if (!label) return;
   let hint = label.querySelector(".warning");
   if (!hint) {
     hint = document.createElement("span");
@@ -136,7 +141,8 @@ document.addEventListener(
   "submit",
   (event) => {
     const form = /** @type {HTMLFormElement} */ (event.target);
-    if (form.id !== "lead") return;
+    if (form.id !== "lead" || form.querySelector(".contactStep:disabled"))
+      return;
     for (const input of form.querySelectorAll("input")) validate(input, true);
     if (!form.reportValidity()) {
       event.preventDefault();

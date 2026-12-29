@@ -1,3 +1,5 @@
+import { attachRail, makeCard } from "./collection.js";
+import { buildJourney } from "./enquiry.js";
 import "./controls.js";
 import { mountFinder } from "./finder.js";
 import { today } from "./validation.js";
@@ -56,15 +58,24 @@ const home =
   () => `<div class=hero><div><small>✦ &nbsp; Edible biscuit cups</small><h1>${settings.title === "Beyond the last sip." ? "Beyond the<br><span>last sip.</span>" : esc(settings.title)}</h1><p>${esc(settings.introduction)}</p><a class="btn primary" href="#cups">Explore cups &nbsp; ↓</a> &nbsp; ${btn("quote", "Wholesale quote ↗", "outline")}</div><figure>${photo.replace("loading=lazy", "fetchpriority=high")}<figcaption>Concept illustration</figcaption></figure></div>
 <div class=strip>✦ Pour ✦ Sip ✦ Crunch ✦ Repeat ✦</div>
 <section id=finder aria-label="Flavour finder" aria-roledescription="carousel"></section><section class=item>${bulk}</section><section>${partner}</section><section>${about()}</section><section>${faq}</section><section>${contact()}</section>`;
+let catalogObserver;
 function catalog() {
+  catalogObserver?.disconnect();
   const items = products.filter(
     (x) =>
       x.name.toLowerCase().includes($("#search").value.toLowerCase()) &&
       (!$("#category").selectedIndex ||
         ($("#category").selectedIndex === 1 ? x.id < 3 : x.id >= 3)),
   );
-  $("#count").textContent = items.length + " of " + products.length + " cups";
-  $("#items").innerHTML = items.map(card).join("") || "No matching cups.";
+  $("#count").textContent =
+    items.length === 1 ? "1 matching cup" : items.length + " cups";
+  const track = $("#items");
+  const old = track.closest(".sliderShell");
+  if (old) old.replaceWith(track);
+  track.innerHTML =
+    items.map(card).join("") ||
+    "<p>No matches. Try a different flavour or category.</p>";
+  if (items.length) catalogObserver = attachRail(track, true);
 }
 function facts(x) {
   return (
@@ -99,7 +110,7 @@ function render() {
     faq,
     partner,
     bulk: bulk + btn("sample", "Request sample"),
-    cups: `<h2>Compare cups</h2>Concept illustration shared across flavours.${field("Search", "search", "", "id=search")}${choices("Category", ["All", "Classic", "Speciality"]).replace("<select", "<select id=category")}<div class=grid id=items></div>${btn("sample", "Build sample box")}`,
+    cups: `<small>Shop by flavour</small><h2>Find your cup</h2><div class="filterRow">${field("Search", "search", "", 'id=search placeholder="Flavour name"')}${choices("Category", ["All", "Classic", "Speciality"]).replace("<select", "<select id=category")}</div><div class=grid id=items></div>${btn("sample", "Build sample box")}`,
     calc: `<h2>Café profit calculator</h2>Illustrative inputs · ₹ per serving<form id=math class=grid>${["Current cup", "Edible cup", "Price uplift", "Daily servings", "Operating days"].map((n, i) => field(n, "number", "", "required min=0 step=" + (i < 3 ? "0.01" : "1") + (i === 4 ? " max=31" : ""))).join("")}</form>Monthly incremental gross profit = (uplift + current cost − edible cost) × servings × days<h3 id=result>Enter assumptions</h3>Before other costs. Results vary.`,
     owner: local
       ? "<h2>Owner workspace</h2><form id=login>" +
@@ -145,12 +156,14 @@ function render() {
     ? "<section>" + pages[page] + "</section>"
     : home();
   decorate(page);
+  for (const track of main.querySelectorAll(".counter,.grid:has(.productCard)"))
+    attachRail(track);
   if ($("#items")) catalog();
 
   if ($("#add")) $("#add select").selectedIndex = Number(id);
   if ($("#finder")) mountFinder($("#finder"), products, esc);
   if (page === "owner" && key) admin().catch(error);
-  scrollTo(0, 0);
+  scrollTo({ top: 0, behavior: "instant" });
 }
 const step = () =>
   "<div class=row>" +
@@ -159,8 +172,11 @@ const step = () =>
   btn("plus", "+", "outline") +
   "</div>";
 function modal(html) {
+  if (!dialog.open) document.querySelector("nav").classList.remove("open");
   $("article").innerHTML = html;
+  dialog.removeAttribute("aria-labelledby");
   dialog.showModal();
+  dialog.scrollTop = 0;
 }
 const summary = () =>
   bag.map((x) => products[x.id].name + " × " + x.qty + " " + x.pack).join(", ");
@@ -196,11 +212,11 @@ function basket() {
   );
 }
 
-let request, record;
+let request, record, reviewSheet;
 function enquiry(kind) {
   request = crypto.randomUUID();
   modal(`<h3>${kind}</h3>Use fictional details only.<form id=lead>${kind === "Sample" ? products.map((x) => num(x.name, x.id ? 0 : 1, 0)).join("") : kind === "Wholesale" ? choices("Business", ["Café", "Restaurant", "Chai cart", "Catering", "Wedding", "Corporate", "Distributor", "College event", "Dessert parlour"]) + flavour() + num("Guests", 1) + num("Servings", 1) + "<p id=estimate>1 cup</p>" + field("Date", "date", "", "required min=" + today()) : esc(summary())}
- ${field("City", "text", "", "required autocomplete=address-level2")}${field("PIN", "text", "", 'required pattern="[1-9][0-9]{5}" inputmode=numeric')}${field("Name", "text", "", "required autocomplete=name")}${field("Phone", "tel", "", 'required pattern="[6-9][0-9]{9}" inputmode=numeric autocomplete=tel-national placeholder="10 digits, without +91"')}${local ? "<label><input name=consent type=checkbox required> Save synthetic enquiry locally</label>" : ""}<button>Review ${kind}</button></form>`);
+ ${field("City", "text", "", "required autocomplete=address-level2")}${field("PIN", "text", "", 'required pattern="[1-9][0-9]{5}" inputmode=numeric')}${field("Name", "text", "", "required autocomplete=name")}${field("Phone", "tel", "", 'required pattern="[6-9][0-9]{9}" inputmode=numeric autocomplete=tel-national placeholder="10 digits"')}${local ? "<label><input name=consent type=checkbox required> Save this demo enquiry on this device</label>" : ""}<button>Review ${kind}</button></form>`);
   $("#lead").dataset.kind = kind;
   const phone = $("#lead input[type=tel]");
   phone.closest("label").firstChild.textContent = "Mobile number";
@@ -229,6 +245,7 @@ function enquiry(kind) {
       else group.append(button);
     }
   }
+  reviewSheet = buildJourney($("#lead"), kind, products, esc, bag);
 }
 function draft(message) {
   modal(
@@ -281,7 +298,12 @@ document.addEventListener("click", async (e) => {
         ? saved.filter((x) => x !== +i)
         : [...saved, +i];
       localStorage.setItem("cup-saved", JSON.stringify(saved));
+      button.setAttribute("aria-pressed", String(saved.includes(+i)));
       button.textContent = saved.includes(+i) ? "♥ Saved" : "♡ Save";
+      button.setAttribute(
+        "aria-label",
+        (saved.includes(+i) ? "Unsave " : "Save ") + products[i].name,
+      );
       if (location.pathname.endsWith("saved.html")) render();
       break;
     case "increase":
@@ -363,7 +385,8 @@ document.addEventListener("click", async (e) => {
   }
 });
 document.oninput = (e) => {
-  if ($("#items")) catalog();
+  if ($("#items") && [$("#search"), $("#category")].includes(e.target))
+    catalog();
   const f = /** @type {any} */ (e.target).form;
   if (f?.id === "math") {
     const [a, b, c, d, n] = [...f.elements].map((x) => x.valueAsNumber);
@@ -465,13 +488,15 @@ document.onsubmit = async (e) => {
         " " +
         (d.Date || "");
       record = { ...d, id: request, items, message };
-      modal(
-        "<h3>Quote preview</h3><p>" +
-          esc(message) +
-          "</p>Pricing and delivery require confirmation.<p>" +
-          (local ? btn("save", "Save locally") : "Demo only. No submission.") +
-          "</p>" +
-          btn("draft", "WhatsApp draft"),
+      reviewSheet(
+        items,
+        modal,
+        '<div class="sendActions">' +
+          (local
+            ? btn("save", "Save locally")
+            : "<small>Preview only · Nothing sent</small>") +
+          btn("draft", "WhatsApp draft") +
+          "</div>",
       );
     }
   } catch {
@@ -571,7 +596,7 @@ const pairings = [
 let settings,
   saved = [];
 function card(x) {
-  return `<div class=item><div class="art art${x.id}" aria-hidden=true><div class=cookie></div></div><small>Concept · ${x.id < 3 ? "Classic" : "Speciality"}</small><h3>${esc(x.name)}</h3><p>${esc(x.description || pairings[x.id])}</p>${facts(x)}${link("cup/" + x.id, "Choose")} ${btn("saveCup/" + x.id, saved.includes(x.id) ? "♥ Saved" : "♡ Save", "outline")}</div>`;
+  return makeCard(x, esc, saved, pairings[x.id]);
 }
 function decorate(page) {
   if (page === "cups") {
