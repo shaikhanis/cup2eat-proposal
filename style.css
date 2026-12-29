@@ -1,4 +1,4 @@
-﻿@font-face{font-family:Anton;src:url(anton-latin-400-normal.woff2)}
+@font-face{font-family:Anton;src:url(anton-latin-400-normal.woff2)}
 @font-face{font-family:DM;src:url(dm-sans-latin-400-normal.woff2)}
 *{box-sizing:border-box}
 body{margin:0;background:#fff4de;color:#361910;font:17px DM,sans-serif}
@@ -51,7 +51,6 @@ footer{padding:32px;line-height:3}
 header{justify-content:space-between;padding:12px 4%}
 .logo{font-size:27px}
 nav,header button:first-of-type{display:none}
-nav.open{display:grid;position:absolute;top:102px;background:#fff4de;left:0;width:100%;padding:25px;gap:22px;z-index:4}
 .menu{display:block;font-size:22px}
 .bag{margin-left:auto}
 .hero{display:flex;flex-direction:column;text-align:center;padding:36px 3% 10px}
