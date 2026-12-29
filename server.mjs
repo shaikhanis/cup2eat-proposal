@@ -1,3 +1,4 @@
+import { validLead } from "./public/validation.js";
 import { publish, snapshot } from "./publisher.mjs";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
@@ -126,30 +127,22 @@ createServer(async (req, res) => {
     const id = String(data.id);
     const old = get(id);
     if (path === "api/lead") {
-      if (
-        !/^[a-f0-9-]{36}$/.test(id) ||
-        !data.consent ||
-        !/^\d{6}$/.test(data.PIN) ||
-        !/^\d{10}$/.test(data.Phone) ||
-        !data.City?.trim() ||
-        !data.Name?.trim() ||
-        !data.items?.length ||
-        !data.items.every(
-          (x) =>
-            Number.isInteger(x.qty) &&
-            x.qty > 0 &&
-            x.qty <= 999999 &&
-            Number.isInteger(x.id) &&
-            x.id >= 0 &&
-            x.id < 5,
-        )
-      )
+      if (!/^[a-f0-9-]{36}$/.test(id) || !validLead(data))
         return send(422, null);
       if (!old)
         save.run(
           id,
           JSON.stringify({
-            ...data,
+            id,
+            Name: data.Name.trim(),
+            City: data.City.trim(),
+            Phone: data.Phone,
+            PIN: data.PIN,
+            message: data.message,
+            items: data.items,
+            Business: data.Business || "",
+            Date: data.Date || "",
+            consent: true,
             status: "New",
             tracking: "",
             notes: "",
@@ -163,6 +156,40 @@ createServer(async (req, res) => {
       typeof old.id === "number"
         ? ["description", "price", "pack", "stock", "batch", "expiry", "notes"]
         : ["status", "tracking", "notes", "sale"];
+    if (
+      data.status !== undefined &&
+      ![
+        "New",
+        "Quoted",
+        "Ordered",
+        "Dispatched",
+        "Delivered",
+        "Follow-up",
+      ].includes(data.status)
+    )
+      return send(422, null);
+    if (data.stock && !/^[0-9]{1,9}$/.test(data.stock)) return send(422, null);
+    if (
+      [data.price, data.sale].some(
+        (v) => v && !/^[0-9]{1,9}(?:\.[0-9]{1,2})?$/.test(v),
+      )
+    )
+      return send(422, null);
+    if (
+      data.expiry &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(data.expiry) ||
+        !Number.isFinite(Date.parse(data.expiry)) ||
+        new Date(data.expiry).toISOString().slice(0, 10) !== data.expiry)
+    )
+      return send(422, null);
+    if (
+      fields.some(
+        (k) =>
+          data[k] !== undefined &&
+          (typeof data[k] !== "string" || data[k].length > 100),
+      )
+    )
+      return send(422, null);
     for (const key of fields)
       if (typeof data[key] === "string") old[key] = data[key];
     if (

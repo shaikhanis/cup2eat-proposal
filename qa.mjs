@@ -44,6 +44,13 @@ try {
   }
   await action("next");
   await p.locator("#slide").press("ArrowLeft");
+  await p.locator("#slide").press("End");
+  assert.equal(await p.locator("#finder").getAttribute("data-tone"), "4");
+  await action("next");
+  assert.equal(await p.locator("#finder").getAttribute("data-tone"), "0");
+  if (!live)
+    await p.locator("#finder").screenshot({ path: "test-results/finder.png" });
+
   for (const route of [
     "bulk",
     "partner",
@@ -67,20 +74,37 @@ try {
   await fill("Search", "Vanilla");
   await click(".item a");
   await action("plus");
-  await click("#add button:not([data-action])");
+  await click("#add button:not([data-action]):not(.pick)");
   await action("checkout");
   async function review() {
-    await click("#lead button");
+    await click("#lead > button:last-child");
     assert(await p.isVisible("#lead"));
     for (const [n, v] of Object.entries({
       City: "Test City",
       PIN: "201014",
-      Name: "<em>Demo</em>",
-      Phone: "0000000000",
+      Name: "Demo User",
+      Phone: "9000000000",
     }))
       await fill(n, v);
     if (!live) await p.check("[name=consent]");
-    await click("#lead button");
+    for (const invalid of ["1234567890", "999999999", "98abcd"]) {
+      await fill("Phone", invalid);
+      await click("#lead > button:last-child");
+      assert(await p.isVisible("#lead"));
+      assert(
+        await p.locator("[name=Phone]").evaluate((el) => !el.validity.valid),
+      );
+    }
+    await fill("Phone", "9000000000");
+    await fill("PIN", "000000");
+    await click("#lead > button:last-child");
+    assert(await p.isVisible("#lead"));
+    await fill("PIN", "201014");
+    await fill("Name", "<b>Fake</b>");
+    await click("#lead > button:last-child");
+    assert(await p.isVisible("#lead"));
+    await fill("Name", "Demo User");
+    await click("#lead > button:last-child");
     await p.waitForSelector("[data-action=draft]");
     if (!live) {
       await action("save");
@@ -99,6 +123,35 @@ try {
   await review();
   if (!live) {
     assert.equal((await fetch(url + "api/admin")).status, 401);
+    const testLead = {
+      id: randomUUID(),
+      Name: "Demo User",
+      City: "Test City",
+      PIN: "201014",
+      Phone: "9000000000",
+      consent: "on",
+      items: [{ id: 1, qty: 1 }],
+      message: "Demo",
+    };
+    for (const changes of [
+      { Phone: "90000000000" },
+      { Phone: "900000000" },
+      { Phone: "90000000ab" },
+      { Phone: "1234567890" },
+      { Phone: 9000000000 },
+      { PIN: "000000" },
+      { Name: "<b>Demo</b>" },
+      { items: [{ id: 1, qty: 0 }] },
+      { Date: "2020-01-01" },
+      { consent: false },
+    ]) {
+      const res = await fetch(url + "api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...testLead, ...changes }),
+      });
+      assert.equal(res.status, 422);
+    }
     await p.goto(url + "owner.html");
     await fill("Access key", access);
     await click("#login button");
@@ -121,8 +174,15 @@ try {
           "Demo content update",
     );
     await action("tab/Enquiries");
-    await p.selectOption("[name=status]", "Ordered");
-    await click("[data-edit]:has(select) button:last-child");
+    await p.locator("[data-edit] .pick").first().click();
+    await p.getByRole("option", { name: "Ordered", exact: true }).click();
+    const savedStatus = p.waitForResponse(
+      (r) => r.url().endsWith("api/admin") && r.request().method() === "POST",
+    );
+    await click("[data-edit]:has(select) > button:last-child");
+    const result = await savedStatus;
+    assert.equal(result.request().postDataJSON().status, "Ordered");
+    assert.equal(result.status(), 200);
     await p.waitForSelector("[data-edit]:has(option[selected])");
     await p.reload();
     await p.waitForSelector("h1", { state: "detached" });
@@ -179,7 +239,7 @@ try {
           .evaluate((el) => el.selectedIndex),
         3,
       );
-      await click("#add button:not([data-action])");
+      await click("#add button:not([data-action]):not(.pick)");
       await action("increase/0");
       await p.keyboard.press("Escape");
       await p.reload();
