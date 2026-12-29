@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Chocolate",
+    "id": 0,
+    "price": "",
+    "pack": "",
+    "stock": "",
+    "batch": "",
+    "expiry": "",
+    "notes": ""
+  },
+  {
+    "name": "Vanilla",
+    "id": 1,
+    "price": "",
+    "pack": "",
+    "stock": "",
+    "batch": "",
+    "expiry": "",
+    "notes": ""
+  },
+  {
+    "name": "Elaichi",
+    "id": 2,
+    "price": "",
+    "pack": "",
+    "stock": "",
+    "batch": "",
+    "expiry": "",
+    "notes": ""
+  },
+  {
+    "name": "Chocolate-Coated",
+    "id": 3,
+    "price": "",
+    "pack": "",
+    "stock": "",
+    "batch": "",
+    "expiry": "",
+    "notes": ""
+  },
+  {
+    "name": "Edible Kulhad",
+    "id": 4,
+    "price": "",
+    "pack": "",
+    "stock": "",
+    "batch": "",
+    "expiry": "",
+    "notes": ""
+  }
+]
