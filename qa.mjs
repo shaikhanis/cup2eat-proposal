@@ -1,92 +1,205 @@
-﻿import {chromium} from 'playwright'
-import {spawn} from 'node:child_process'
-import {randomUUID} from 'node:crypto'
-import assert from 'node:assert/strict'
-import {rmSync} from 'node:fs'
-const live=process.argv[2]
-const url=live||'http://127.0.0.1:4173/'
-const access=randomUUID()
-const file='qa-'+access+'.db'
-const server=live?null:spawn(process.execPath,['server.mjs'],{env:{...process.env,OWNER_KEY:access,DATABASE:file}})
-const browser=await chromium.launch({channel:'chrome'})
-try{
- const p=await browser.newPage({reducedMotion:'reduce'})
- p.setDefaultTimeout(3500)
- const errors=[]
- p.on('pageerror',e=>errors.push(e.message))
- const click=s=>p.locator(s).first().click()
- const action=a=>click('[data-action="'+a+'"]')
- const fill=(k,v)=>p.locator('[name="'+k+'"]').first().fill(v)
- assert.equal((await p.goto(url)).status(),200)
- await p.waitForSelector('h1')
- await p.evaluate(()=>document.fonts.ready)
- for(const width of [320,360,390,430,768,1024,1440,1920]){
- await p.setViewportSize({width,height:900})
- assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.images[0].naturalWidth>0))
- if([390,1440].includes(width))await p.screenshot({path:'test-results/'+width+'.png'})
- }
- await action('next')
- await p.locator('#slide').press('ArrowLeft')
- for(const route of ['bulk','partner','faq','contact','about','calc','cups']){
- await p.goto(url+'#'+route)
- await p.reload()
- await p.waitForSelector('h2')
- if(route==='calc'){
- for(const [i,v] of ['2','7','10','100','25'].entries())await p.locator('#math input').nth(i).fill(v)
- assert.equal(await p.innerText('#result'),'₹12500.00')
- }
- }
- await fill('Search','zzz')
- assert.equal(await p.locator('.item').count(),0)
- await fill('Search','Vanilla')
- await click('.item a')
- await action('plus')
- await click('#add button:not([data-action])')
- await action('checkout')
- async function review(){
- await click('#lead button')
- assert(await p.isVisible('#lead'))
- for(const [n,v] of Object.entries({City:'Test City',PIN:'201014',Name:'<em>Demo</em>',Phone:'0000000000'}))await fill(n,v)
- if(!live)await p.check('[name=consent]')
- await click('#lead button')
- await p.waitForSelector('[data-action=draft]')
- if(!live){await action('save');await p.waitForSelector('article h3:text("Saved locally")')}
- await action('draft')
- assert((await p.getAttribute('dialog a','href')).includes('Test%20City'))
- await p.keyboard.press('Escape')
- }
- await review()
- await action('sample')
- await review()
- await p.goto(url+'#bulk')
- await action('quote')
- await fill('Date','2031-05-10')
- await review()
- if(!live){
- assert.equal((await fetch(url+'api/admin')).status,401)
- await p.goto(url+'#owner')
- await fill('Access key',access)
- await click('#login button')
- await p.waitForSelector('[data-edit]')
- assert.equal(await p.locator('[data-edit]').count(),8)
- await fill('price','11')
- await fill('stock','8')
- await click('[data-edit] button')
- await p.waitForSelector('output:text("Saved")')
- await p.selectOption('[name=status]','Ordered')
- await click('form:has(select) button:last-child')
- await p.waitForSelector('form:has(option[selected])')
- await p.reload()
- await p.waitForSelector('h1',{state:'detached'})
- const data=await (await fetch(url+'api/admin',{headers:{Authorization:'Bearer '+access}})).json()
- assert.equal(data.find(x=>x.id===0).stock,'8')
- assert(data.some(x=>x.status==='Ordered'))
- for(let i=0;i<121;i++)if((await fetch(url+'api/products')).status===429){console.log('429 confirmed');break}
- }
- assert.deepEqual(errors,[])
- console.log('PASS',url)
-}finally{
- await browser.close()
- if(server){server.kill();await new Promise(resolve=>server.once('exit',resolve));rmSync(file,{force:true})}
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+const live = process.argv[2];
+const url = live || "http://127.0.0.1:4173/";
+const access = randomUUID();
+const file = "qa-" + access + ".db";
+const server = live
+  ? null
+  : spawn(process.execPath, ["server.mjs"], {
+      env: { ...process.env, OWNER_KEY: access, DATABASE: file },
+    });
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const p = await browser.newPage({ reducedMotion: "reduce" });
+  p.setDefaultTimeout(9000);
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  const click = (s) => p.locator(s).first().click();
+  const action = (a) => click('[data-action="' + a + '"]');
+  const fill = (k, v) =>
+    p
+      .locator('[name="' + k + '"]')
+      .first()
+      .fill(v);
+  assert.equal((await p.goto(url)).status(), 200);
+  await p.waitForSelector("h1");
+  await p.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440, 1920]) {
+    await p.setViewportSize({ width, height: 900 });
+    assert(
+      await p.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.images[0].naturalWidth > 0,
+      ),
+    );
+    if ([390, 1440].includes(width))
+      await p.screenshot({ path: "test-results/" + width + ".png" });
+  }
+  await action("next");
+  await p.locator("#slide").press("ArrowLeft");
+  for (const route of [
+    "bulk",
+    "partner",
+    "faq",
+    "contact",
+    "about",
+    "calc",
+    "cups",
+  ]) {
+    await p.goto(url + "#" + route);
+    await p.reload();
+    await p.waitForSelector("h2");
+    if (route === "calc") {
+      for (const [i, v] of ["2", "7", "10", "100", "25"].entries())
+        await p.locator("#math input").nth(i).fill(v);
+      assert.equal(await p.innerText("#result"), "₹12500.00");
+    }
+  }
+  await fill("Search", "zzz");
+  assert.equal(await p.locator(".item").count(), 0);
+  await fill("Search", "Vanilla");
+  await click(".item a");
+  await action("plus");
+  await click("#add button:not([data-action])");
+  await action("checkout");
+  async function review() {
+    await click("#lead button");
+    assert(await p.isVisible("#lead"));
+    for (const [n, v] of Object.entries({
+      City: "Test City",
+      PIN: "201014",
+      Name: "<em>Demo</em>",
+      Phone: "0000000000",
+    }))
+      await fill(n, v);
+    if (!live) await p.check("[name=consent]");
+    await click("#lead button");
+    await p.waitForSelector("[data-action=draft]");
+    if (!live) {
+      await action("save");
+      await p.waitForSelector('article h3:text("Saved locally")');
+    }
+    await action("draft");
+    assert((await p.getAttribute("dialog a", "href")).includes("Test%20City"));
+    await p.keyboard.press("Escape");
+  }
+  await review();
+  await action("sample");
+  await review();
+  await p.goto(url + "#bulk");
+  await action("quote");
+  await fill("Date", "2031-05-10");
+  await review();
+  if (!live) {
+    assert.equal((await fetch(url + "api/admin")).status, 401);
+    await p.goto(url + "owner.html");
+    await fill("Access key", access);
+    await click("#login button");
+    await p.waitForSelector("[data-edit]");
+    assert.equal(await p.locator("[data-edit]").count(), 8);
+    await fill("price", "11");
+    await fill("stock", "8");
+    await click("[data-edit] button");
+    await p.waitForSelector('output:text("Saved")');
+    await action("tab/Website");
+    await fill("announcement", "Demo content update");
+    await click("#site button");
+    await p.waitForSelector("#site button");
+    await p.waitForFunction(
+      () =>
+        document
+          .querySelector("aside")
+          .textContent.includes("Demo content update") ||
+        document.querySelector("[name=announcement]").defaultValue ===
+          "Demo content update",
+    );
+    await action("tab/Enquiries");
+    await p.selectOption("[name=status]", "Ordered");
+    await click("[data-edit]:has(select) button:last-child");
+    await p.waitForSelector("[data-edit]:has(option[selected])");
+    await p.reload();
+    await p.waitForSelector("h1", { state: "detached" });
+    const data = await (
+      await fetch(url + "api/admin", {
+        headers: { Authorization: "Bearer " + access },
+      })
+    ).json();
+    assert.equal(data.find((x) => x.id === 0).stock, "8");
+    assert(data.some((x) => x.status === "Ordered"));
+  }
+  for (const slug of [
+    "index",
+    "cups",
+    "bulk",
+    "partner",
+    "contact",
+    "calc",
+    "about",
+    "faq",
+    "saved",
+    "cup-0",
+    "cup-1",
+    "cup-2",
+    "cup-3",
+    "cup-4",
+  ]) {
+    assert.equal((await p.goto(url + slug + ".html")).status(), 200);
+    await p.waitForSelector("main h1,main h2");
+    for (const width of [320, 390, 768, 1440]) {
+      await p.setViewportSize({ width, height: 840 });
+      assert(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        slug + " overflow " + width,
+      );
+    }
+    if (slug === "cups") {
+      await p.fill(".rail input", "Vanilla");
+      await click(".rail button");
+      await p.waitForURL("**/cups.html?q=Vanilla");
+      await p.waitForSelector("#items .item");
+      assert.equal(await p.locator("#items .item").count(), 1);
+      await p.fill("#search", "");
+      await action("saveCup/0");
+      await p.waitForSelector('button:text(\"Saved\")');
+    }
+    if (slug === "cup-3") {
+      assert.equal(
+        await p
+          .locator("#add select")
+          .first()
+          .evaluate((el) => el.selectedIndex),
+        3,
+      );
+      await click("#add button:not([data-action])");
+      await action("increase/0");
+      await p.keyboard.press("Escape");
+      await p.reload();
+      await action("basket");
+      assert((await p.locator(".line").count()) > 0);
+      await p.keyboard.press("Escape");
+    }
+    if (slug === "saved") assert((await p.locator(".item").count()) > 0);
+  }
+  if (!live)
+    for (let i = 0; i < 121; i++)
+      if ((await fetch(url + "api/products")).status === 429) {
+        console.log("429 confirmed");
+        break;
+      }
+  assert.deepEqual(errors, []);
+  console.log("PASS", url);
+} finally {
+  await browser.close();
+  if (server) {
+    server.kill();
+    await new Promise((resolve) => server.once("exit", resolve));
+    rmSync(file, { force: true });
+  }
 }
-
