@@ -1,3 +1,4 @@
+import {monthly} from './math.js'
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog')
 const local=location.hostname==='127.0.0.1'
@@ -116,7 +117,7 @@ document.oninput=e=>{
  const f=/** @type {any} */ (e.target).form
  if(f?.id==='math'){
  const [a,b,c,d,n]=[...f.elements].map(x=>x.valueAsNumber)
- $('#result').textContent=f.matches(':valid')?'₹'+((a-b+c)*d*n).toFixed(2):'Enter valid assumptions'
+ $('#result').textContent=f.matches(':valid')?'₹'+monthly(a,b,c,d,n).toFixed(2):'Enter valid assumptions'
  }
  if(f?.elements.Guests)$('#estimate').textContent=f.elements.Guests.value*f.elements.Servings.value+' cups'
 }
