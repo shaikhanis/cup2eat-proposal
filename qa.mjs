@@ -27,7 +27,9 @@ try {
       .fill(v);
   assert.equal((await p.goto(url)).status(), 200);
   await p.waitForSelector("h1");
-  await p.evaluate(() => document.fonts.ready);
+  await p.evaluate(() =>
+    Promise.all([document.fonts.ready, document.images[0].decode()]),
+  );
   for (const width of [320, 360, 390, 430, 768, 1024, 1440, 1920]) {
     await p.setViewportSize({ width, height: 900 });
     assert(
